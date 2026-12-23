@@ -1,42 +1,38 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
-import { z } from "zod";
 import { getAuthService, type AuthService } from "@/server/auth";
+import {
+  createMcpToolDependencies,
+  type McpServiceOverrides,
+} from "./context";
+import { registerAddToCartTool } from "./tools/add_to_cart";
+import { registerCancelOrderTool } from "./tools/cancel_order";
+import { registerGetMenuTool } from "./tools/get_menu";
+import { registerPlaceOrderTool } from "./tools/place_order";
+import { registerPreviewOrderTool } from "./tools/preview_order";
+import { registerSearchRestaurantsTool } from "./tools/search_restaurants";
+import { registerTrackOrderTool } from "./tools/track_order";
+import { registerViewCartTool } from "./tools/view_cart";
 
 export function createTwiggyMcpHandler(
-  authService: AuthService = getAuthService()
+  authService: Pick<
+    AuthService,
+    "authenticateBearerToken"
+  > = getAuthService(),
+  serviceOverrides: McpServiceOverrides = {}
 ) {
+  const deps = createMcpToolDependencies(authService, serviceOverrides);
+
   const mcpHandler = createMcpHandler(
     (server) => {
-      // Temporary skeleton tool for Step 3; reads userId strictly from verified authInfo.
-      server.registerTool(
-        "whoami",
-        {
-          title: "Who Am I",
-          description:
-            "Return the authenticated user's diet preference and city.",
-          inputSchema: z.object({}),
-        },
-        async (_args, ctx) => {
-          const userId = ctx.http?.authInfo?.extra?.userId;
-          if (typeof userId !== "string" || userId.length === 0) {
-            return {
-              isError: true,
-              content: [{ type: "text", text: "Unauthorized" }],
-            };
-          }
-          const result = await authService.whoami(userId);
-          return {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(result),
-              },
-            ],
-            structuredContent: result,
-          };
-        }
-      );
+      registerSearchRestaurantsTool(server, deps);
+      registerGetMenuTool(server, deps);
+      registerAddToCartTool(server, deps);
+      registerViewCartTool(server, deps);
+      registerPreviewOrderTool(server, deps);
+      registerPlaceOrderTool(server, deps);
+      registerTrackOrderTool(server, deps);
+      registerCancelOrderTool(server, deps);
     },
     {
       serverInfo: {
@@ -49,12 +45,16 @@ export function createTwiggyMcpHandler(
 
   return withMcpAuth(
     mcpHandler,
-    async (_req, bearerToken): Promise<AuthInfo | undefined> => {
-      if (!bearerToken) return undefined;
-      const ctx = await authService.authenticateBearerToken(bearerToken);
+    async (req, bearerToken): Promise<AuthInfo | undefined> => {
+      const authHeader = req.headers.get("authorization")?.trim() ?? "";
+      const match = /^Bearer\s+(\S+)$/i.exec(authHeader);
+      if (!match || !match[1]) return undefined;
+      const token = match[1];
+      if (!bearerToken || bearerToken !== token) return undefined;
+      const ctx = await deps.authService.authenticateBearerToken(token);
       if (!ctx) return undefined;
       return {
-        token: bearerToken,
+        token,
         clientId: ctx.user.id,
         scopes: [],
         expiresAt: ctx.tokenExpiresAt
