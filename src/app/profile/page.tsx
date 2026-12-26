@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { getCityDefaultLocation, SUPPORTED_CITIES } from "@/lib/cities";
+import {
+  checkOrClearStaleSession,
+  clearTabSessionActive,
+} from "@/lib/session";
 import { DIET_VALUES, KNOWN_ALLERGENS, type DietValue } from "@/lib/validation";
 
 interface UserInfo {
@@ -55,19 +59,11 @@ export default function ProfilePage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const meRes = await fetch("/api/auth/me");
-      if (meRes.status === 401) {
+      const meData = await checkOrClearStaleSession();
+      if (!meData) {
         router.push("/login");
         return;
       }
-      if (!meRes.ok) {
-        setError("Could not load profile.");
-        return;
-      }
-      const meData = (await meRes.json()) as {
-        user: UserInfo;
-        profile: ProfileInfo;
-      };
       setUser(meData.user);
       setCity(meData.profile.city);
       setAddressLabel(meData.profile.addressLabel ?? "");
@@ -211,8 +207,9 @@ export default function ProfilePage() {
   }
 
   async function onLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    clearTabSessionActive();
+    router.push("/");
     router.refresh();
   }
 
@@ -231,7 +228,7 @@ export default function ProfilePage() {
   return (
     <main className="container">
       <div className="nav">
-        <Link href="/">← Twiggy Genie</Link>
+        <Link href="/">← Back to chat</Link>
         <div className="nav-links">
           {user ? <span className="muted">{user.email}</span> : null}
           <button type="button" className="secondary" onClick={onLogout}>

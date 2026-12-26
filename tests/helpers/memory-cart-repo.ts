@@ -38,11 +38,41 @@ export function createMemoryCartRepository(): {
       return snapshot(cart);
     },
 
+    async ensureCartForUser(userId, now) {
+      let cart = store.cartsByUser.get(userId);
+      if (!cart) {
+        cart = {
+          id: randomUUID(),
+          userId,
+          restaurantId: null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        };
+        store.cartsByUser.set(userId, cart);
+        store.itemsByCart.set(cart.id, new Map());
+      }
+      return { ...cart };
+    },
+
     async setItemQuantity(input) {
       if (input.quantity === 0) {
         const cart = store.cartsByUser.get(input.userId);
         if (!cart) return null;
         const itemMap = store.itemsByCart.get(cart.id);
+        if (input.requireGuestOwner !== undefined) {
+          const existing = itemMap?.get(input.dishId);
+          if (!existing) {
+            throw new AppError(404, "ITEM_NOT_FOUND", "Item not found in cart.");
+          }
+          if (existing.addedByGuestId !== input.requireGuestOwner) {
+            throw new AppError(
+              403,
+              "NOT_ITEM_OWNER",
+              "Guests can only remove items they added."
+            );
+          }
+        }
         if (!itemMap || !itemMap.delete(input.dishId)) {
           return snapshot(cart);
         }
@@ -92,12 +122,27 @@ export function createMemoryCartRepository(): {
       }
 
       const existing = itemMap.get(input.dishId);
+      if (
+        input.requireGuestOwner !== undefined &&
+        existing &&
+        existing.addedByGuestId !== input.requireGuestOwner
+      ) {
+        throw new AppError(
+          403,
+          "NOT_ITEM_OWNER",
+          "This dish was already added by someone else in the group order."
+        );
+      }
       if (existing && existing.quantity === input.quantity) {
         return snapshot(cart);
       }
 
       if (existing) {
         existing.quantity = input.quantity;
+        if (input.addedBy !== undefined) existing.addedBy = input.addedBy;
+        if (input.addedByGuestId !== undefined) {
+          existing.addedByGuestId = input.addedByGuestId;
+        }
         existing.updatedAt = input.now;
       } else {
         itemMap.set(input.dishId, {
@@ -105,6 +150,8 @@ export function createMemoryCartRepository(): {
           cartId: cart.id,
           dishId: input.dishId,
           quantity: input.quantity,
+          addedBy: input.addedBy ?? "Host",
+          addedByGuestId: input.addedByGuestId ?? null,
           createdAt: input.now,
           updatedAt: input.now,
         });

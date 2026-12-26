@@ -41,6 +41,11 @@ export const orderStatusEnum = pgEnum("order_status", [
   "CANCELLED",
 ]);
 
+export const groupOrderStatusEnum = pgEnum("group_order_status", [
+  "open",
+  "closed",
+]);
+
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   email: text("email").notNull().unique(),
@@ -208,6 +213,8 @@ export const cartItems = pgTable(
       .notNull()
       .references(() => dishes.id, { onDelete: "cascade" }),
     quantity: integer("quantity").notNull(),
+    addedBy: text("added_by").notNull().default("Host"),
+    addedByGuestId: text("added_by_guest_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -317,10 +324,41 @@ export const orderItems = pgTable(
   ]
 );
 
+export const groupOrders = pgTable(
+  "group_orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    hostUserId: uuid("host_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cartId: uuid("cart_id").references(() => carts.id, { onDelete: "set null" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    status: groupOrderStatusEnum("status").notNull().default("open"),
+    requestCount: integer("request_count").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("group_orders_host_user_id_idx").on(t.hostUserId),
+    check(
+      "group_orders_request_count_non_negative",
+      sql`${t.requestCount} >= 0`
+    ),
+  ]
+);
+
 export type DietType = (typeof dietTypeEnum.enumValues)[number];
 export type VegType = (typeof vegTypeEnum.enumValues)[number];
 export type PreviewStatus = (typeof previewStatusEnum.enumValues)[number];
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
+export type GroupOrderStatus = (typeof groupOrderStatusEnum.enumValues)[number];
+export type GroupOrderRow = typeof groupOrders.$inferSelect;
 export type UserRow = typeof users.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
 export type ApiTokenRow = typeof apiTokens.$inferSelect;

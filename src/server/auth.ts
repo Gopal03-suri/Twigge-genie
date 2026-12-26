@@ -45,12 +45,17 @@ export interface SessionCookieConfig {
   sameSite: "lax";
   secure: boolean;
   path: "/";
-  expires: Date;
+  expires?: Date;
 }
 
+/**
+ * Builds an httpOnly browser session cookie (no Expires/Max-Age) so closing
+ * the browser clears the cookie instead of persisting it on disk. Server-side
+ * session expiry is still enforced via the database `sessions.expires_at` column.
+ */
 export function buildSessionCookie(
   rawToken: string,
-  expiresAt: Date
+  _expiresAt?: Date
 ): SessionCookieConfig {
   return {
     name: SESSION_COOKIE_NAME,
@@ -59,7 +64,6 @@ export function buildSessionCookie(
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    expires: expiresAt,
   };
 }
 

@@ -80,9 +80,10 @@ The MCP server is mounted at exactly `/mcp` using Streamable HTTP (`mcp-handler`
      - Name: `Authorization`
      - Value: `Bearer <your-token>`
 3. Click **Connect**.
-4. Open **Tools** → **List Tools** → select **`whoami`** → **Run Tool**.
-   - Expected result: `{"diet":"veg","city":"Bengaluru"}` (matching the token's user profile).
-5. To verify auth enforcement, remove/modify the header and reconnect — `/mcp` returns HTTP `401`.
+4. Open **Tools** → **List Tools** — verify all 8 tools are listed:
+   `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+5. Run **`view_cart`** or **`search_restaurants`** to verify auth and profile filtering (matching the token's user profile).
+6. To verify auth enforcement, remove/modify the header and reconnect — `/mcp` returns HTTP `401`.
 
 ## Deploy on Vercel with Neon
 
@@ -115,4 +116,4 @@ The MCP server is mounted at exactly `/mcp` using Streamable HTTP (`mcp-handler`
        -H "Content-Type: application/json" \
        -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":300}'
      ```
-   - Connect MCP Inspector to `https://<your-app>.vercel.app/mcp` with `Authorization: Bearer <token>` and call `whoami`.
+   - Connect MCP Inspector to `https://<your-app>.vercel.app/mcp` with `Authorization: Bearer <token>` and call `view_cart` or `search_restaurants`.

@@ -42,6 +42,7 @@ export interface CartItemView {
   lineTotalPaise: number;
   prepMinutes: number;
   safe: boolean;
+  addedBy: string;
 }
 
 export interface CartView {
@@ -195,6 +196,7 @@ export function createCartService(
         lineTotalPaise,
         prepMinutes: dish.prepMinutes,
         safe,
+        addedBy: item.addedBy ?? "Host",
       });
     }
 
@@ -254,7 +256,12 @@ export function createCartService(
 
     async setItemQuantity(
       userId: string,
-      rawInput: unknown
+      rawInput: unknown,
+      ownerOptions?: {
+        addedBy?: string;
+        addedByGuestId?: string | null;
+        requireGuestOwner?: string;
+      }
     ): Promise<CartView> {
       // Zod strips unknown fields (user_id, userId, pricePaise, restaurantId, version).
       const input = parseOrThrow(setCartItemSchema.safeParse(rawInput));
@@ -268,6 +275,7 @@ export function createCartService(
           dishId: input.dishId,
           restaurantId: null,
           quantity: 0,
+          requireGuestOwner: ownerOptions?.requireGuestOwner,
           now,
         });
         return buildCartView(updated, profile, now);
@@ -305,6 +313,9 @@ export function createCartService(
         dishId: dish.id,
         restaurantId: restaurant.id,
         quantity: input.quantity,
+        addedBy: ownerOptions?.addedBy,
+        addedByGuestId: ownerOptions?.addedByGuestId,
+        requireGuestOwner: ownerOptions?.requireGuestOwner,
         now,
       });
 

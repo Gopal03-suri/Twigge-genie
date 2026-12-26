@@ -249,6 +249,7 @@ describe("auth, profile, and tokens", () => {
     expect(cookie.httpOnly).toBe(true);
     expect(cookie.sameSite).toBe("lax");
     expect(cookie.path).toBe("/");
+    expect(cookie.expires).toBeUndefined();
 
     const resolved = await auth.resolveAuth({
       authorizationHeader: null,
@@ -267,7 +268,7 @@ describe("auth, profile, and tokens", () => {
     const cleared = buildClearSessionCookie();
     expect(cleared.httpOnly).toBe(true);
     expect(cleared.value).toBe("");
-    expect(cleared.expires.getTime()).toBe(0);
+    expect(cleared.expires?.getTime()).toBe(0);
   });
 
   it("rate limits above threshold without blocking normal test runs", () => {

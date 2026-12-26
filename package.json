@@ -13,10 +13,17 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "eval": "tsx evals/run.ts",
+    "eval:report": "tsx evals/report.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/mcp": "^2.0.122",
+    "@ai-sdk/openai-compatible": "^3.0.112",
+    "@ai-sdk/react": "^4.0.216",
     "@modelcontextprotocol/server": "^2.6.0",
+    "ai": "^7.1.20",
     "drizzle-orm": "latest",
     "mcp-handler": "^2.6.0",
     "next": "latest",

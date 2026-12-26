@@ -17,6 +17,8 @@ export interface CartItemRecord {
   cartId: string;
   dishId: string;
   quantity: number;
+  addedBy?: string;
+  addedByGuestId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -30,16 +32,26 @@ export interface CartRepository {
   getCartByUserId(userId: string): Promise<CartWithItems | null>;
 
   /**
+   * Ensures a cart row exists for the user and returns its id.
+   */
+  ensureCartForUser(userId: string, now: Date): Promise<CartRecord>;
+
+  /**
    * Sets a dish quantity in the user's single active cart.
    * quantity === 0 removes the item (clearing restaurantId when empty).
    * Raises cart.version whenever the cart state actually changes.
    * Throws 409 DIFFERENT_RESTAURANT when adding a dish from a second restaurant.
+   * Throws 403 NOT_ITEM_OWNER when requireGuestOwner is set and the existing item
+   * belongs to the host or another guest.
    */
   setItemQuantity(input: {
     userId: string;
     dishId: string;
     restaurantId: string | null;
     quantity: number;
+    addedBy?: string;
+    addedByGuestId?: string | null;
+    requireGuestOwner?: string;
     now: Date;
   }): Promise<CartWithItems | null>;
 
@@ -68,6 +80,28 @@ export function createPgCartRepository(db: Database): CartRepository {
       return { cart, items };
     },
 
+    async ensureCartForUser(userId, now) {
+      await db
+        .insert(carts)
+        .values({
+          userId,
+          restaurantId: null,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing({ target: carts.userId });
+      const [cart] = await db
+        .select()
+        .from(carts)
+        .where(eq(carts.userId, userId))
+        .limit(1);
+      if (!cart) {
+        throw new AppError(500, "CART_LOAD_FAILED", "Failed to load cart");
+      }
+      return cart;
+    },
+
     async setItemQuantity(input) {
       return db.transaction(async (tx) => {
         if (input.quantity === 0) {
@@ -78,6 +112,29 @@ export function createPgCartRepository(db: Database): CartRepository {
             .for("update")
             .limit(1);
           if (!cart) return null;
+
+          if (input.requireGuestOwner !== undefined) {
+            const [existing] = await tx
+              .select()
+              .from(cartItems)
+              .where(
+                and(
+                  eq(cartItems.cartId, cart.id),
+                  eq(cartItems.dishId, input.dishId)
+                )
+              )
+              .limit(1);
+            if (!existing) {
+              throw new AppError(404, "ITEM_NOT_FOUND", "Item not found in cart.");
+            }
+            if (existing.addedByGuestId !== input.requireGuestOwner) {
+              throw new AppError(
+                403,
+                "NOT_ITEM_OWNER",
+                "Guests can only remove items they added."
+              );
+            }
+          }
 
           const deleted = await tx
             .delete(cartItems)
@@ -165,9 +222,27 @@ export function createPgCartRepository(db: Database): CartRepository {
         const existingItem = existingItems.find(
           (item) => item.dishId === input.dishId
         );
+        if (
+          input.requireGuestOwner !== undefined &&
+          existingItem &&
+          existingItem.addedByGuestId !== input.requireGuestOwner
+        ) {
+          throw new AppError(
+            403,
+            "NOT_ITEM_OWNER",
+            "This dish was already added by someone else in the group order."
+          );
+        }
         if (existingItem && existingItem.quantity === input.quantity) {
           return { cart, items: existingItems };
         }
+
+        const nextAddedBy =
+          input.addedBy ?? existingItem?.addedBy ?? "Host";
+        const nextAddedByGuestId =
+          input.addedByGuestId !== undefined
+            ? input.addedByGuestId
+            : existingItem?.addedByGuestId ?? null;
 
         await tx
           .insert(cartItems)
@@ -175,6 +250,8 @@ export function createPgCartRepository(db: Database): CartRepository {
             cartId: cart.id,
             dishId: input.dishId,
             quantity: input.quantity,
+            addedBy: nextAddedBy,
+            addedByGuestId: nextAddedByGuestId,
             createdAt: input.now,
             updatedAt: input.now,
           })
@@ -182,6 +259,8 @@ export function createPgCartRepository(db: Database): CartRepository {
             target: [cartItems.cartId, cartItems.dishId],
             set: {
               quantity: input.quantity,
+              addedBy: nextAddedBy,
+              addedByGuestId: nextAddedByGuestId,
               updatedAt: input.now,
             },
           });

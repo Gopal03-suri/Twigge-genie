@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { markTabSessionActive } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,7 +29,8 @@ export default function LoginPage() {
         setError(data.error?.message ?? "Login failed");
         return;
       }
-      router.push("/profile");
+      markTabSessionActive();
+      router.push("/");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

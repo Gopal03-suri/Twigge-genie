@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { SUPPORTED_CITIES } from "@/lib/cities";
+import { markTabSessionActive } from "@/lib/session";
 import { DIET_VALUES, type DietValue } from "@/lib/validation";
 
 export default function SignupPage() {
@@ -33,7 +34,8 @@ export default function SignupPage() {
         setError(data.error?.message ?? "Sign up failed");
         return;
       }
-      router.push("/profile");
+      markTabSessionActive();
+      router.push("/");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
