@@ -23,6 +23,8 @@
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/react": "^4.0.216",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@neon/config": "^1.20.0",
+    "@neon/env": "^2.2.1",
     "ai": "^7.1.20",
     "drizzle-orm": "latest",
     "mcp-handler": "^2.6.0",
